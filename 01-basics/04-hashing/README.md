@@ -34,6 +34,7 @@
 5. [Technique 3: Hashing with Maps (`HashMap` vs `TreeMap`)](#5-technique-3-hashing-with-maps-hashmap-vs-treemap)
    - [Why Array Hashing Fails for Huge or Negative Numbers](#why-array-hashing-fails-for-huge-or-negative-numbers)
    - [`HashMap` (Unordered) vs `TreeMap` (Ordered) in Java](#hashmap-unordered-vs-treemap-ordered-in-java)
+   - [Java Collections Framework vs. C++ STL (Striver Reference)](#java-collections-framework-vs-c-stl-striver-reference)
 6. [Under the Hood: The Division Rule & Collision Resolution](#6-under-the-hood-the-division-rule--collision-resolution)
    - [The Division Method Hash Function](#the-division-method-hash-function)
    - [Why Choose a Prime Table Size?](#why-choose-a-prime-table-size)
@@ -162,35 +163,42 @@ public class NumberHashing {
 
 ---
 
-### ⚠️ CRITICAL NOTE: Maximum Array Size in `main()` vs Globally
+### ⚠️ CRITICAL NOTE: Maximum Array Size in `main()` vs Globally (Cross-Confirmed)
 
 > [!IMPORTANT]
-> ### 🛑 Striver's Golden Rule on Array Declaration Limits (Stack vs Data Segment)
-> During competitive programming and technical interviews, where and how you declare your frequency array is strictly governed by physical RAM limits:
+> ### 🛑 Striver's Rule of Thumb on Array Declaration Limits (Stack vs BSS/Data Segment)
+> In Striver's lecture, the order-of-magnitude limits shown for **C++** are:
 >
-> | Declaration Scope / Memory Segment | Maximum Integer Array (`int`) | Maximum Boolean Array (`bool`) |
+> | Declaration Scope / Memory Segment | `int` Array (`4 bytes/elem`) | `bool` Array (`1 byte/elem`) |
 > | :--- | :--- | :--- |
-> | **INSIDE `main()`** *(Call Stack Memory)* | **$\approx 10^6$** (1 Million `int`s) | **$\approx 10^7$** (10 Million `bool`s) |
-> | **GLOBALLY** *(Data / BSS Segment)* | **$\approx 10^7$** (10 Million `int`s) | **$\approx 10^8$** (100 Million `bool`s) |
+> | **INSIDE `main()`** *(Call Stack)* | **$\approx 10^6$** ($\approx 4\text{ MB}$) | **$\approx 10^7$** ($\approx 10\text{ MB}$ — see OS caveat below) |
+> | **GLOBALLY** *(BSS / Data Segment)* | **$\approx 10^7$** ($\approx 40\text{ MB}$) | **$\approx 10^8$** ($\approx 100\text{ MB}$) |
+> | **Why `arr[10^9 + 1]` is ❌ Impossible** | $\approx 4\text{ GB}$ (Instant MLE/Crash) | $\approx 1\text{ GB}$ (Instant MLE/Crash) |
 >
-> #### 🧠 Why Does This Limitation Exist? (First-Principles Explanation)
-> 1. **Inside `main()` (The Stack Limit)**:
->    - Functions run on the CPU **Call Stack**.
->    - Operating Systems strictly cap the stack size (typically **1 MB to 8 MB**).
->    - $10^6$ integers $\times 4\text{ bytes} \approx 4\text{ MB}$ (fits just inside the 8MB stack).
->    - If you declare `int arr[10^7]` inside `main()`, it requires $\approx 40\text{ MB} \gg 8\text{ MB}$, triggering an immediate **Segmentation Fault (SIGSEGV) / Stack Overflow** crash!
-> 2. **Globally (Data Segment / Heap)**:
->    - Global variables do NOT live on the stack; they live in the **Data Segment / BSS segment** backed by system RAM.
->    - You can safely declare `int arr[10^7]` (which takes $\approx 40\text{ MB}$) globally.
+> #### 🔍 Cross-Confirmation & Exact Byte Math (Why the Numbers Differ)
+> 1. **Why `bool` allows ~$10\times$ more elements (order of magnitude) than `int`:**
+>    - An `int` takes **4 bytes**, whereas a `bool` (and `boolean[]` element in HotSpot JVM) takes **1 byte** ($4\times$ smaller per element, which rounds up by one power of $10$ in competitive programming rules of thumb).
+> 2. **Inside `main()` (Call Stack Limit — The Crucial OS Caveat):**
+>    - Local arrays inside `main()` live on the **Call Stack**, which is strictly size-capped by the OS:
+>      - **Linux default (`ulimit -s`)**: **8 MB** (`8192 KB`). Here, `int[10^6]` ($4\text{ MB}$) fits safely, whereas `bool[10^7]` ($10\text{ MB}$) actually **exceeds 8 MB** and can still `SIGSEGV` locally (safe Linux stack cap is $\approx 8 \times 10^6$ `bool`s, though Online Judges like Codeforces/GFG often raise stack limits to 64–256 MB).
+>      - **Windows default (MinGW/MSVC)**: **1 MB – 2 MB** stack, so even `int[10^6]` ($4\text{ MB}$) can crash locally unless declared globally or using `vector`.
+>    - Uninitialized local arrays in C++ also hold **garbage values** (unlike global arrays).
+> 3. **Globally (BSS / Data Segment — Bounded by OJ RAM Limit):**
+>    - Global C++ arrays are stored in the **BSS / Data Segment** (zero-initialized automatically), NOT the call stack.
+>    - `int[10^7]` ($40\text{ MB}$) and `bool[10^8]` ($100\text{ MB}$) fit comfortably inside standard Online Judge memory limits (**256 MB – 512 MB**).
+>    - `int[10^8]` ($400\text{ MB}$) exceeds a 256 MB OJ limit $\to$ **Memory Limit Exceeded (MLE)**.
 >
-> #### ☕ What About Java? (How JVM Handles This)
-> In Java, array elements are **always allocated on the JVM Heap** via `new int[...]` (only the 8-byte reference sits on the stack). However, Online Judge Memory Limits (typically **256 MB or 512 MB**) still apply:
-> - `new int[10^6]` $\approx 4\text{ MB}$ ✅ (Completely safe)
-> - `new int[10^7]` $\approx 40\text{ MB}$ ✅ (Fits in JVM Heap)
-> - `new int[10^8]` $\approx 400\text{ MB}$ ⚠️ (Exceeds 256MB limit $\to$ `OutOfMemoryError`)
-> - `new int[10^9]` $\approx 4\text{ GB}$ ❌ (**Guaranteed Crash** with `java.lang.OutOfMemoryError`!)
+> #### ☕ What About Java? (Important Difference from C++!)
+> In **Java**, **there is NO `10^6` vs `10^7` stack-vs-global difference**:
+> - `new int[...]` and `new boolean[...]` **ALWAYS allocate on the JVM Heap** — whether written inside `main()` or as a `static` class field (only the 8-byte reference sits on the stack/class area), and Java **always zero-initializes** arrays (`0` / `false`).
+> - So in Java, your limit inside `main()` AND `static` is governed only by the **JVM Heap / Online Judge memory limit** (typically 256–512 MB):
+>   - `new int[1_000_000]` ($10^6 \approx 4\text{ MB}$) ✅ Completely safe
+>   - `new int[10_000_000]` ($10^7 \approx 40\text{ MB}$) ✅ Safe in JVM Heap (even inside `main()`!)
+>   - `new boolean[100_000_000]` ($10^8 \approx 100\text{ MB}$) ✅ Fits in 256 MB heap (tight with JVM overhead)
+>   - `new int[100_000_000]` ($10^8 \approx 400\text{ MB}$) ⚠️ Exceeds 256 MB limit $\to$ `OutOfMemoryError`
+>   - `new int[1_000_000_001]` ($10^9 + 1 \approx 4\text{ GB}$) ❌ **Guaranteed Crash** (`java.lang.OutOfMemoryError: Java heap space`)
 >
-> 👉 **THE CORE TAKEAWAY**: When elements exceed $10^7$ or are negative, **array hashing becomes impossible**. That is the exact mathematical reason why **`HashMap` was invented**!
+> 👉 **THE CORE TAKEAWAY**: Whenever values can reach **$10^9$** (like `arr[10^9 + 1]` crossed out in the lecture) or be **negative**, **array hashing is impossible** in *both* C++ and Java. That is why we switch to **`HashMap` / `unordered_map`**!
 
 ---
 
@@ -311,6 +319,43 @@ for (Map.Entry<Integer, Integer> entry : map.entrySet()) {
     System.out.println(element + " -> " + frequency);
 }
 ```
+
+---
+
+### Java Collections Framework vs. C++ STL (Striver Reference)
+
+In Striver's C++ tutorials, **STL (Standard Template Library)** containers map directly to the **Java Collections Framework (`java.util.*`)**:
+
+```text
+Java Collections Framework (java.util)
+├── Collection<E> (single-value containers)
+│   ├── List<E>   ──▶ ArrayList, LinkedList         (C++ vector / list)
+│   ├── Set<E>    ──▶ HashSet, TreeSet              (C++ unordered_set / set)
+│   └── Queue<E>  ──▶ ArrayDeque, PriorityQueue     (C++ queue, deque, priority_queue)
+│
+├── Map<K, V> (key-value pairs — part of the framework, separate from Collection<E>)
+│   ├── HashMap<K, V>   ──▶ Hash table, O(1) avg, unordered     (C++ unordered_map)
+│   └── TreeMap<K, V>   ──▶ Red-Black Tree, O(log N), sorted  (C++ map)
+│
+└── Collections (utility class with static helpers: sort, reverse, max, frequency)
+```
+
+| C++ STL (Striver's Video) | Java Collections Equivalent | Internal DS & Time |
+| :--- | :--- | :--- |
+| `map<int, int>` | **`TreeMap<Integer, Integer>`** | Red-Black Tree, sorted keys, $\mathcal{O}(\log N)$ |
+| `unordered_map<int, int>` | **`HashMap<Integer, Integer>`** | Hash Table, unsorted, $\mathcal{O}(1)$ avg / $\mathcal{O}(N)$ worst |
+| `set<int>` | **`TreeSet<Integer>`** | Red-Black Tree, sorted unique, $\mathcal{O}(\log N)$ |
+| `unordered_set<int>` | **`HashSet<Integer>`** | Hash Table, unsorted unique, $\mathcal{O}(1)$ avg |
+| `vector<int>` | **`ArrayList<Integer>`** | Dynamic array, $\mathcal{O}(1)$ amortized push |
+| `stack<int>` / `queue<int>` | **`ArrayDeque<Integer>`** | Resizable circular array |
+| `priority_queue<int>` | **`PriorityQueue<Integer>`** | Heap *(C++ = max-heap; Java = **min-heap** by default)* |
+
+> [!TIP]
+> **Key Java Differences to Remember:**
+> 1. **Wrapper Types Only:** Collections cannot hold primitives (`int`), so `map<int, int>` becomes `Map<Integer, Integer>`.
+> 2. **No `mpp[key]++` Operator:** In C++, `mpp[number]` returns `0` if missing (and inserts `number -> 0`). In Java, `mpp.get(number)` returns `null`, so always use `mpp.put(x, mpp.getOrDefault(x, 0) + 1)` to increment and `mpp.getOrDefault(number, 0)` to fetch safely.
+
+> **1-to-1 Striver Video Translations:** [`NumberHashing.java`](./NumberHashing.java) • [`CharacterHashing.java`](./CharacterHashing.java) • [`MapHashing.java`](./MapHashing.java)
 
 ---
 
