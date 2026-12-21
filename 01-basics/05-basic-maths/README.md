@@ -449,9 +449,11 @@ $$\implies \mathbf{\text{LCM}(A, B) = \frac{A \times B}{\text{GCD}(A, B)}}$$
 ```
 
 > [!TIP]
-> **Practice Pitfalls Observed (`log10` vs `while`, Java Types):**
+> **Practice Pitfalls Observed (`log10` vs `while`, Java Types, Divisors Without `List`):**
 > * For **Count Digits**, prefer the `while (n > 0)` loop (`if (n == 0) return 1;`) over `(int)(Math.log10(n) + 1)` in production/interviews: `Math.log10(0)` is `-Infinity`, negatives yield `NaN`, and `double` precision (53 bits) can round large `long` values like `999_999_999_999_999_999L` up by 1 digit.
 > * In Java, `boolean` strictly holds only `true` / `false` (never `0` or `1` like C++). Keep intermediate variables (`reverse_number`, `copy`) as `int` and return a boolean comparison (`reverse_number == copy`).
+> * For **Armstrong Numbers**, restore `n = copy` before the second loop (the digit-counting loop shrinks `n` to `0`) and accumulate into `long sum` to prevent `int` overflow on 10-digit numbers ($9^{10} > 2^{31}-1$).
+> * For **Divisors (`int[]`, no `List`)**, use `i <= n / i` (prevents `i * i` overflow near `Integer.MAX_VALUE`) in two $O(\sqrt{N})$ passes: Pass 1 counts divisors for `new int[count]`; Pass 2 fills from both ends (`res[left++] = i`, `res[right--] = n / i`) so the array is **already sorted** in pure $O(\sqrt{N})$ time!
 
 ---
 
@@ -462,7 +464,7 @@ $$\implies \mathbf{\text{LCM}(A, B) = \frac{A \times B}{\text{GCD}(A, B)}}$$
 | 1 | Count all Digits of a Number | [`P01_CountDigits.java`](./practice/P01_CountDigits.java) | ✅ Done |
 | 2 | Reverse a Number | [`P02_ReverseNumber.java`](./practice/P02_ReverseNumber.java) | ✅ Verified |
 | 3 | Check Palindrome Number | [`P03_PalindromeNumber.java`](./practice/P03_PalindromeNumber.java) | ✅ Verified |
-| 4 | Check Armstrong Number | [`P04_ArmstrongNumber.java`](./practice/P04_ArmstrongNumber.java) | ⏳ Next |
-| 5 | Print All Divisors | [`P05_PrintAllDivisors.java`](./practice/P05_PrintAllDivisors.java) | ⬜ Pending |
-| 6 | Check for Prime Number | [`P06_CheckPrime.java`](./practice/P06_CheckPrime.java) | ⬜ Pending |
+| 4 | Check Armstrong Number | [`P04_ArmstrongNumber.java`](./practice/P04_ArmstrongNumber.java) | ✅ Verified |
+| 5 | Print All Divisors | [`P05_PrintAllDivisors.java`](./practice/P05_PrintAllDivisors.java) | ✅ Verified (`O(N)` List & TUF `int[]` $O(\sqrt{N})$) |
+| 6 | Check for Prime Number | [`P06_CheckPrime.java`](./practice/P06_CheckPrime.java) | ⏳ Next |
 | 7 | GCD / HCF (Euclidean) | [`P07_GcdHcf.java`](./practice/P07_GcdHcf.java) | ⬜ Pending |
